@@ -39,6 +39,15 @@ def read_ihdr(data):
     raise ValueError("no IHDR chunk found")
 
 
+def has_iend_trailer(data):
+    """True when the PNG ends with a proper IEND chunk (not truncated)."""
+    if len(data) < 12:
+        return False
+    tail = data[-12:]
+    return (tail[:4] == b"\x00\x00\x00\x00" and tail[4:8] == b"IEND"
+            and tail[8:] == b"\xaeB`\x82")
+
+
 def run():
     if not os.path.exists(ASSET):
         print("asset missing: " + ASSET, file=sys.stderr)
@@ -47,6 +56,9 @@ def run():
         blob = handle.read()
     if len(blob) > BYTE_LIMIT:
         print("asset over 1 MiB: %d bytes" % len(blob), file=sys.stderr)
+        return 1
+    if not has_iend_trailer(blob):
+        print("asset truncated: PNG has no IEND trailer", file=sys.stderr)
         return 1
     width, height = read_ihdr(blob)
     if width > SIDE_LIMIT or height > SIDE_LIMIT:
